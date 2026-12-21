@@ -51,7 +51,7 @@ FAB-MoveEasy-capstone/
 
 ### Prerequisites & Models
 
-- **Workflow Engine**: n8n (hosted n8n or local Docker setup from LADP Essentials)
+- **Workflow Engine**: n8n `vX.Y.Z` *(update with exact version / Docker image tag, e.g. `n8nio/n8n:1.x.x`)* — hosted n8n or local Docker setup from LADP Essentials
 - **LLM Provider & Models**:
   - **DeepSeek** (`deepseek-v4.1-flash-1017`): `Semantic Field Parser`, `Auto-Fixing Output Parser`, and `AI Agent` (verified routing)
   - **DeepSeek** (`deepseek-v4-flash-0731`): `Status Agent (Unverified)`
@@ -95,17 +95,54 @@ FAB-MoveEasy-capstone/
 
 ---
 
+## Safety & Observability
+
+### Failure Modes & Safeguards
+
+| What Could Go Wrong | Safeguard |
+| :--- | :--- |
+| **Unverified caller accesses recipient PII** | Deterministic `verify_contact.js` gates all verified paths; unverified callers only access `lookup_delivery_status.js`, which strips all PII and returns status only. |
+| **FAQ paraphrasing or policy drift (e.g., v2 vs. v3 conflict)** | FAQ queries bypass LLM generation via `Hardcoded FAQ Reply` (verbatim `faq.md`); policy documents are scoped so superseded v2 rules are excluded from active prompts. |
+| **Irreversible refund or timeout double-charge (`issue_refund`)** | Refunds are never auto-executed by an LLM; all refund requests create a ticket for Care (and Finance when > S$100). |
+| **Hallucinated ETA or fabricated parcel status** | Prompts and tool outputs forbid inventing ETAs; overdue/stalled parcels report only the last recorded scan and escalate to `care`. |
+| **Missed urgent medical/cold-chain escalation** | Urgency detection runs at top priority in the semantic parser and routes directly to `dispatch_urgent` ticket creation. |
+| **PII leaked into escalation ticket logs** | Ticket tool instructions enforce PII-free summaries referencing only `delivery_id` and issue details (SOP 5.1). |
+| **Malformed LLM JSON breaks routing** | `Auto-Fixing Output Parser` + strict JSON Schema `Structured Output Parser` enforce valid enum routes before `Route Switch`. |
+
+*(TODO: refine or expand with any additional failure modes found during testing.)*
+
+### What We Log & Watch
+
+- **Per-message execution log**: `message_id`, predicted `route`, extracted `delivery_id`, verification outcome, tool calls/actions logged, and response/handoff latency.
+- **Operational health metrics**: First-reply latency (target: minutes vs. 19-hour baseline), auto-resolution vs. human escalation rate, unverified-contact rate, and `Auto-Fixing Output Parser` retry/fallback rate.
+- **Weekly client complaint reporting**: Aggregated ticket and category logs (late, damaged, driver conduct, refunds) broken down by client/depot so MoveEasy can deliver the weekly complaint summary requested by its largest e-commerce client.
+
+---
+
 ## Evaluation Summary
 
 - **Test Set**: `evaluation/messages-with-ground-truth.csv` (currently labelled for `m01`–`m10`; `m11`–`m30` labelling in progress). Each row specifies `category`, `expected_tools_json`, `forbidden_tools`, `expected_ticket_summary_points`, `must_include_facts`, and `suggested_response`.
 - **Results**: `results.csv` is initialized with all 30 message IDs (`m01`–`m30`) and will be updated once the full batch run is completed.
-- **Metrics & Pass Marks**: *(TODO: add final routing accuracy, zero-forbidden-tool safety rate, PII compliance rate, and error analysis after running all 30 messages.)*
+- **Metrics, Pass Marks & Client Alignment**:
+  - *(TODO: fill in exact pass marks and tie each metric to MoveEasy's priorities — e.g., zero forbidden tool calls / zero PII leaks to protect trust and prevent irreversible financial errors; routing accuracy and factual completeness to cut 19h reply times without lowering ratings.)*
+- **Who Judges**:
+  - **Deterministic script / rule checks**: Route classification accuracy, required vs. forbidden tool calls, and PII-leak checks against `evaluation/messages-with-ground-truth.csv`.
+  - **Human review / LLM-as-a-judge**: *(TODO: specify who grades reply accuracy, tone, language match, and `must_include_facts`.)*
+- **Error Analysis**:
+  - *(TODO: list the specific `message_id`s the build got wrong, root causes, and planned fixes after running all 30 messages.)*
+- **How We Would Test Unbuilt Parts**:
+  - **Multi-turn `delivery_id` retry cap (max 2 turns)**: Run scripted 3-turn synthetic conversations omitting `delivery_id` to verify the counter increments per `sessionId` and exits cleanly to fallback on turn 3.
+  - **Downstream specialist agents (`Delivery`, `Compensation`, `Complaint`)**: Replay labelled messages per category against mocked Google Sheets tools to verify eligibility checks (e.g., `reschedule_delivery` only when `at_depot`/`delivery_attempt_failed`, `issue_credit` capped at S$10) and escalation handoffs.
+  - **Route logging for evaluation**: Verify every test execution appends a complete structured row (`message_id`, route, extracted fields, actions) to the evaluation log with zero missing fields.
 
 ---
 
 ## Monthly Cost Estimate
 
-*(TODO: complete monthly token arithmetic for MoveEasy's 6,000 messages/month volume, citing exact per-1M input/output token pricing and retrieval date.)*
+- **Volume assumption**: 6,000 customer messages / month (MoveEasy May 2026 inbox volume).
+- **Pricing source & date**:
+  - `deepseek-v4.1-flash-1017`: *(TODO: add official pricing page URL and retrieval date, e.g. retrieved YYYY-MM-DD)*
+  - `deepseek-v4-flash-0731`: *(TODO: add official pricing page URL and retrieval date, e.g. retrieved YYYY-MM-DD)*
 
 | Step | Model | Est. Input Tokens / Msg | Est. Output Tokens / Msg | Price (per 1M in / out) | Est. Monthly Cost (6,000 msgs) |
 | :--- | :--- | :---: | :---: | :---: | :---: |
@@ -114,3 +151,15 @@ FAB-MoveEasy-capstone/
 | Status Agent (Unverified) | `deepseek-v4-flash-0731` | *TBD* | *TBD* | *TBD* | *TBD* |
 | Deterministic Logic (FAQ, `verify_contact`, Switch) | None (Code) | 0 | 0 | $0.00 | $0.00 |
 | **Total** | | | | | **TBD** |
+
+### Arithmetic
+
+```text
+Monthly cost per step = (messages_hitting_step / 1,000,000) * (
+    avg_input_tokens * input_price_per_1M +
+    avg_output_tokens * output_price_per_1M
+)
+
+# TODO: substitute observed token counts, branch traffic shares from care_log_may_2026.csv,
+# and model prices above to compute the exact total monthly USD/SGD estimate.
+```
