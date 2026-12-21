@@ -21,10 +21,7 @@ An **n8n**-based LLM customer care routing workflow for **MoveEasy** (a regional
 ```text
 FAB-MoveEasy-capstone/
 ├── README.md          # Design, setup, evaluation summary, and cost estimate
-├── build/             # Credential-free n8n workflow export (.json) and JS code modules
-│   ├── Single-Pass Semantic Routing Agent.json
-│   ├── verify_contact.js
-│   └── lookup_delivery_status.js
+├── build/             # Credential-free n8n workflow export (.json) and code (WIP)
 ├── evaluation/        # Labelled ground-truth test set and evaluation results
 │   └── messages-with-ground-truth.csv
 ├── results.csv        # Build outputs across all 30 MoveEasy sample messages (m01–m30)
@@ -37,27 +34,7 @@ FAB-MoveEasy-capstone/
 
 ### Design Diagram
 
-```mermaid
-flowchart TD
-    A["Trigger & Load Message<br/>(Google Sheets: messages)"] --> B["Download & Extract faq.md<br/>(Google Drive)"]
-    B --> C["Semantic Field Parser<br/>(DeepSeek + Auto-Fixing & Structured JSON Parser)"]
-    C --> D{"Route Switch<br/>(Deterministic)"}
-
-    D -- "faq" --> E["Hardcoded FAQ Reply<br/>(Verbatim Code Lookup)"]
-    D -- "missing_delivery_id" --> F["Request Delivery ID<br/>(Deterministic Prompt)"]
-    D -- "unclear_or_noise" --> G["Clarify Unclear Input"]
-    D -- "has_delivery_id" --> H["Lookup Delivery Record<br/>(Google Sheets: deliveries_lookup)"]
-
-    H --> I["verify_contact.js<br/>(Deterministic Code Node)"]
-    I --> J{"Is Verified?"}
-
-    J -- "False" --> K["Status Agent (Unverified)<br/>(DeepSeek + lookup_delivery_status.js<br/>status-only, zero PII)"]
-    J -- "True" --> L["Functional Routing AI Agent<br/>(DeepSeek + Structured Output)"]
-
-    L -- "Urgent / Business Client" --> M["Create Escalation Ticket<br/>(Google Sheets Agent Log, PII-free)"]
-    L -- "Non-escalated Category" --> N{"Route Switch 1"}
-    N -- "Status / Delivery / Compensation / Complaint" --> O["Specialist Agents<br/>(Status, Delivery, Compensation, Complaint)"]
-```
+*(TODO: add design diagram PNG)*
 
 ### Logical Steps & Key Decisions
 
@@ -82,7 +59,7 @@ flowchart TD
 
 ### Setup Steps
 
-1. Import `build/Single-Pass Semantic Routing Agent.json` into n8n.
+1. Import the n8n workflow export (`.json`) from `build/` into n8n.
 2. Configure the following credentials in n8n (all credentials have been stripped from the exported JSON):
    - **DeepSeek API** credential — attach to `DeepSeek Chat Model`, `DeepSeek Chat Model1`, and `DeepSeek Chat Model2`.
    - **Google Sheets OAuth2** credential — attach to `Get row(s) in sheet`, `get row from delivery_lookup`, `Create an Urgent Ticket`, and `Create Ticket for Business Client`.
@@ -97,11 +74,12 @@ flowchart TD
 ### Built
 - End-to-end single-pass semantic router (`Semantic Field Parser` + `Auto-Fixing Output Parser` + `Structured Output Parser` + `Route Switch`).
 - Deterministic verbatim FAQ reply node (`Hardcoded FAQ Reply`).
-- Deterministic contact verification (`build/verify_contact.js`) and PII-stripped unverified status lookup tool (`build/lookup_delivery_status.js`).
+- Deterministic contact verification (`verify_contact.js`) and PII-stripped unverified status lookup tool (`lookup_delivery_status.js`).
 - Unverified caller path (`Status Agent (Unverified)`).
 - Verified functional routing agent with urgent and business-client ticket creation tools (`Create an Urgent Ticket`, `Create Ticket for Business Client`).
 
 ### Not Yet Built / In Progress
+- Route logging for evaluation (capturing predicted route, extracted fields, tool calls, and actions per message for systematic scoring).
 - Persistent multi-turn session state (e.g., n8n Data Tables / Redis / Postgres) for enforcing the 2-iteration `delivery_id` retry cap across turns.
 - Downstream verified specialist agents (`Delivery Agent`, `Compensation Agent`, `Complaint Agent`) wired to `Route Switch1`.
 - Batch execution of all 30 sample messages into `results.csv`.

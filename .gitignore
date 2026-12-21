@@ -1,11 +1,3 @@
-# Secrets & credentials
-.env
-.env.*
-*.key
-*.pem
-*credentials*.json
-*secret*.json
-
 # OS & editor files
 .DS_Store
 Thumbs.db
