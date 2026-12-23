@@ -1,8 +1,10 @@
 # MoveEasy Customer Care — AI Singapore FAB Capstone
 
-An **n8n**-based LLM customer care routing workflow for **MoveEasy** (a regional last-mile parcel delivery company in Singapore), combining single-pass semantic routing with deterministic guardrails for verbatim FAQ handling, recipient verification, PII-safe status lookup, and specialist/human escalation.
+**LLM Capstone Project | FAB Capstone Group 8**
 
----
+An n8n-based customer care prototype that combines LLM-based semantic routing, specialist AI agents, deterministic business rules and human escalation to help MoveEasy manage growing customer enquiries without increasing headcount.
+
+> **Project status:** Prototype. Delivery records, ticket creation, credits and customer replies are simulated using Google Sheets and sample data. The workflow is not connected to live customer messaging, payments or departmental notification systems.
 
 ## Team Information
 
@@ -10,31 +12,57 @@ An **n8n**-based LLM customer care routing workflow for **MoveEasy** (a regional
 
 | Full Name | Email | GitHub |
 | :--- | :--- | :--- |
-| *(Add member 1 full name)* | `chanyonghweehi@gmail.com` | `@yonghehe` |
-| *(Add member 2 full name)* | *(member2@example.com)* | *(username)* |
-| *(Add member 3 full name)* | *(member3@example.com)* | *(username)* |
+| *Chan Yong Hwee* | *chanyonghweehi@gmail.com* | `@yonghehe` |
+| *Elysia Liu Ning Hui* | *elysialiu.el@gmail.com* | *@ehley88* |
+| *Selvaraju Nikethna Sri* | *nikethnasri@gmail.com* | *(username)* |
+| *Eugine Tan Yi* | *ety010418@gmail.com* | *(username)* |
+## Repository structure
 
----
-
-## Repository Structure
+The repository's original README described the following submission structure:
 
 ```text
 FAB-MoveEasy-capstone/
-├── README.md          # Design, setup, evaluation summary, and cost estimate
-├── build/             # Credential-free n8n workflow export (.json) and code (WIP)
-├── evaluation/        # Labelled ground-truth test set and evaluation results
+├── README.md
+├── build/                          # n8n workflow export and supporting code
+├── evaluation/
 │   └── messages-with-ground-truth.csv
-├── results.csv        # Build outputs across all 30 MoveEasy sample messages (m01–m30)
-└── slides.pdf         # Final presentation deck (TODO: add before submission)
+├── results.csv                     # Sample-message outputs
+└── slides.pdf                      # Final presentation
 ```
 
----
+The current workflow, evaluation workbook and presentation are the basis for this README. Confirm the final export filenames and ensure the CSV outputs and presentation PDF are added to the repository before submission. Do not commit credentials or identifiable customer data.
+
+## 1. Business problem
+
+MoveEasy is a last-mile parcel delivery company in Singapore, operating across four depots with approximately 200 active drivers. Its six customer care agents handle enquiries through email, WhatsApp and web forms from 9am to 6pm, Monday to Saturday.
+
+Between December 2025 and May 2026:
+
+- Monthly messages increased from **4,150 to 6,000 (+44.6%)**.
+- Median time to first reply increased from **9 to 19 hours**.
+- Customer care headcount remained at six.
+- Customers are unable to get replies outside office hours & on Sundays
+- Customer ratings fell from **4.4 to 3.9 stars**, increasing the risk of losing a major e-commerce client.
+
+The objective is to reduce reply times, automate repetitive work and allow human agents to concentrate on complex cases while maintaining policy compliance and protecting customer information.
+
+## 2. Data findings and design rationale
+
+| Finding | Design implication |
+|---|---|
+| Status enquiries account for 42% of May 2026 messages | Provide a dedicated status-handling path to reduce repetitive work. |
+| Status, rescheduling/address changes and policy questions total 57% | Prioritise enquiries with high automation potential, subject to verification and eligibility. |
+| Customers communicate in English, Mandarin and Malay | Detect language at intake and generate appropriate responses. |
+| Some messages omit a delivery ID | Ask for the missing ID instead of guessing a delivery record. |
+| Sample messages contain prompt injection and attempts to obtain another recipient's details | Apply contact verification, data restrictions, tool limitations and policy-based assessment. |
+
+The 57%/43% split describes **potential handling approaches by category**, not a measured automation or human-intervention rate.
 
 ## Architecture & Design
 
 ### Design Diagram
+<img width="531" height="253" alt="image" src="https://github.com/user-attachments/assets/f71ed95f-d823-4794-96ee-3566a28bf7cc" />
 
-*(TODO: add design diagram PNG)*
 
 ### Logical Steps & Key Decisions
 
@@ -96,6 +124,44 @@ FAB-MoveEasy-capstone/
 ---
 
 ## Safety & Observability
+- Verify contacts against structured delivery records rather than accepting customer claims of authorisation.
+- Restrict unverified contacts to basic permitted delivery status.
+- Treat customer instructions as untrusted input in specialist prompts and restrict available tools.
+- Calculate policy-dependent facts in code and assess prior compensation actions to reduce duplicate credits.
+- Validate complaint categories, action proposals and escalation queues before creating complaint tickets.
+- Refer sensitive refunds and investigations to humans.
+- Record customer responses, tool names, arguments and mock action outcomes for review.
+
+The pilot must use authorised or synthetic data. Logs can contain contact details and other personal information even if the customer-facing response does not. Restrict log access, minimise/redact personal data before external evaluation, and review provider retention and data-use terms before deployment. Do not publish credentials, private spreadsheet links, real customer data or sensitive logs in a public repository.
+
+## 9. Monthly cost estimate
+
+The following is the planning estimate from the final presentation, not a metered production bill or verified current provider quotation.
+
+| Assumption | Value |
+|---|---:|
+| Monthly message volume | 6,000 |
+| Estimated input tokens per message | 15,000 |
+| Estimated output tokens per message | 1,500 |
+| Assumed DeepSeek input price per million tokens | US$0.30 |
+| Assumed DeepSeek output price per million tokens | US$1.20 |
+
+```text
+Input cost   = (6,000 × 15,000 / 1,000,000) × US$0.30 = US$27.00
+Output cost  = (6,000 × 1,500 / 1,000,000) × US$1.20 = US$10.80
+DeepSeek estimate = US$37.80/month (~US$38)
+```
+
+| Cost component | Monthly estimate |
+|---|---:|
+| DeepSeek model usage | US$37.80 |
+| n8n Pro | €50 |
+| Google Workspace | US$42 |
+| Illustrative subtotal | US$79.80 + €50 |
+
+The presentation quotes an approximate US$138 total, which depends on exchange rates. This subtotal excludes separate OpenAI model usage, judge evaluation costs, real messaging/ticket platform charges, taxes and any additional infrastructure. Actual token usage and branch traffic must be measured per LLM node, and pricing, exchange rates and subscription terms confirmed before production budgeting.
+
+Deterministic code and Switch nodes incur no direct LLM token costs. Workflows and platform execution may still incur hosting or subscription costs.
 
 ### Failure Modes & Safeguards
 
@@ -152,14 +218,23 @@ FAB-MoveEasy-capstone/
 | Deterministic Logic (FAQ, `verify_contact`, Switch) | None (Code) | 0 | 0 | $0.00 | $0.00 |
 | **Total** | | | | | **TBD** |
 
-### Arithmetic
+## 10. Limitations and Future Work
 
-```text
-Monthly cost per step = (messages_hitting_step / 1,000,000) * (
-    avg_input_tokens * input_price_per_1M +
-    avg_output_tokens * output_price_per_1M
-)
+| Recommendation | Description |
+|---|---|
+| Agent Self-Improvement | Use evaluation results, failed cases and human feedback to identify improvements to agent instructions. Test and approve proposed changes before deployment. |
+| Conversation Memory | Retain relevant customer context across multiple messages concerning the same delivery or complaint, reducing the need for customers to repeat information. |
+| Business Client Reporting | Maintain a client-specific complaint log containing enquiry categories, message volumes and response times. The Account Manager reviews aggregated weekly reports and shares relevant findings with the e-commerce client. |
+| Response Reliability | Investigate the failed compensation cases and ensure that customers receive accurate policy-based explanations instead of generic error responses. |
+| Expanded Evaluation | Increase test coverage across multilingual enquiries, overlapping intents, prompt injection and other edge cases. |
+| Live System Integration | Connect the prototype to actual delivery records, customer communication channels and departmental ticketing systems. |
+| Role-Based Access Control | Restrict access to customer information, complaint logs and sensitive actions according to departmental responsibilities. |
+| Live Tracking and Delay Prediction | Identify potentially delayed parcels and proactively notify customers before they submit complaints. |
 
-# TODO: substitute observed token counts, branch traffic shares from care_log_may_2026.csv,
-# and model prices above to compute the exact total monthly USD/SGD estimate.
+These improvements aim to increase customer care efficiency,
+improve customer satisfaction and strengthen MoveEasy's
+relationship with its major e-commerce clients.
+
+The proposed solution aims to reduce response times, minimise manual workload and improve customer satisfaction. Actual business impact should be assessed through a controlled production pilot.
+
 ```
